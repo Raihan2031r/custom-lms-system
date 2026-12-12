@@ -1,5 +1,5 @@
 const express = require('express');
-const gradeController = require('../controllers/gradeController');
+const gradeController = require('../controllers/grade.controller');
 const { authenticate, authorize } = require('../middlewares/authMiddleware');
 const { validateBody, validateUUIDParams } = require('../middlewares/validateMiddleware');
 

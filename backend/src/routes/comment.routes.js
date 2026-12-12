@@ -1,5 +1,5 @@
 const express = require('express');
-const commentController = require('../controllers/commentController');
+const commentController = require('../controllers/comment.controller');
 const { authenticate } = require('../middlewares/authMiddleware');
 const { validateBody, validateUUIDParams } = require('../middlewares/validateMiddleware');
 

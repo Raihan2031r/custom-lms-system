@@ -1,15 +1,11 @@
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
-const db = require('../config/db');
 const env = require('../config/env');
+const { User } = require('../models');
+const { userRepository } = require('../repositories');
 const AppError = require('../utils/AppError');
 const asyncHandler = require('../utils/asyncHandler');
 const { sendSuccess } = require('../utils/response');
-
-const USER_PUBLIC_FIELDS = `
-  account_id, username, email, full_name, id, picture_url,
-  major, faculty, role, created_at, updated_at
-`;
 
 const signToken = (user) =>
   jwt.sign(
@@ -37,24 +33,18 @@ const register = asyncHandler(async (req, res) => {
 
   const hashedPassword = await bcrypt.hash(password, 10);
 
-  const { rows } = await db.query(
-    `INSERT INTO users (username, email, full_name, id, picture_url, major, faculty, role, password)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-     RETURNING ${USER_PUBLIC_FIELDS}`,
-    [
-      username.trim(),
-      email.trim().toLowerCase(),
-      full_name.trim(),
-      id.trim(),
-      picture_url,
-      major,
-      faculty,
-      role,
-      hashedPassword,
-    ]
-  );
+  const user = await userRepository.create({
+    username: username.trim(),
+    email: email.trim().toLowerCase(),
+    full_name: full_name.trim(),
+    id: id.trim(),
+    picture_url,
+    major,
+    faculty,
+    role,
+    password: hashedPassword,
+  });
 
-  const user = rows[0];
   const token = signToken(user);
 
   return sendSuccess(res, {
@@ -72,23 +62,19 @@ const login = asyncHandler(async (req, res) => {
     throw new AppError('Email/username dan password wajib diisi.', 400);
   }
 
-  const { rows } = await db.query(
-    `SELECT * FROM users WHERE LOWER(email) = LOWER($1) OR username = $1 LIMIT 1`,
-    [loginKey]
-  );
+  const userRecord = await userRepository.findByEmailOrUsernameWithPassword(loginKey);
 
-  if (rows.length === 0) {
+  if (!userRecord) {
     throw new AppError('Kredensial login tidak valid (akun tidak ditemukan atau password salah).', 401);
   }
 
-  const userRecord = rows[0];
   const isPasswordMatch = await bcrypt.compare(password, userRecord.password);
 
   if (!isPasswordMatch) {
     throw new AppError('Kredensial login tidak valid (akun tidak ditemukan atau password salah).', 401);
   }
 
-  const { password: _removed, ...user } = userRecord;
+  const user = User.fromRow(userRecord);
   const token = signToken(user);
 
   return sendSuccess(res, {
@@ -107,56 +93,36 @@ const getMe = asyncHandler(async (req, res) => {
 const updateProfile = asyncHandler(async (req, res) => {
   const { username, email, full_name, picture_url, major, faculty } = req.body;
 
-  const { rows } = await db.query(
-    `UPDATE users
-     SET username = COALESCE($1, username),
-         email = COALESCE($2, email),
-         full_name = COALESCE($3, full_name),
-         picture_url = COALESCE($4, picture_url),
-         major = COALESCE($5, major),
-         faculty = COALESCE($6, faculty),
-         updated_at = CURRENT_TIMESTAMP
-     WHERE account_id = $7
-     RETURNING ${USER_PUBLIC_FIELDS}`,
-    [
-      username ? username.trim() : null,
-      email ? email.trim().toLowerCase() : null,
-      full_name ? full_name.trim() : null,
-      picture_url !== undefined ? picture_url : null,
-      major !== undefined ? major : null,
-      faculty !== undefined ? faculty : null,
-      req.user.account_id,
-    ]
-  );
+  const updatedUser = await userRepository.update(req.user.account_id, {
+    username: username ? username.trim() : null,
+    email: email ? email.trim().toLowerCase() : null,
+    full_name: full_name ? full_name.trim() : null,
+    picture_url: picture_url !== undefined ? picture_url : null,
+    major: major !== undefined ? major : null,
+    faculty: faculty !== undefined ? faculty : null,
+  });
 
   return sendSuccess(res, {
     message: 'Profil berhasil diperbarui.',
-    data: rows[0],
+    data: updatedUser,
   });
 });
 
 const changePassword = asyncHandler(async (req, res) => {
   const { current_password, new_password } = req.body;
 
-  const { rows } = await db.query('SELECT password FROM users WHERE account_id = $1', [
-    req.user.account_id,
-  ]);
-
-  if (rows.length === 0) {
+  const currentHash = await userRepository.findPasswordById(req.user.account_id);
+  if (!currentHash) {
     throw new AppError('Akun pengguna tidak ditemukan.', 404);
   }
 
-  const isMatch = await bcrypt.compare(current_password, rows[0].password);
+  const isMatch = await bcrypt.compare(current_password, currentHash);
   if (!isMatch) {
     throw new AppError('Password saat ini tidak sesuai.', 400);
   }
 
   const hashedNewPassword = await bcrypt.hash(new_password, 10);
-
-  await db.query(
-    'UPDATE users SET password = $1, updated_at = CURRENT_TIMESTAMP WHERE account_id = $2',
-    [hashedNewPassword, req.user.account_id]
-  );
+  await userRepository.updatePassword(req.user.account_id, hashedNewPassword);
 
   return sendSuccess(res, {
     message: 'Password berhasil diperbarui.',

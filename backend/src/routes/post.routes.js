@@ -1,7 +1,7 @@
 const express = require('express');
-const postController = require('../controllers/postController');
-const commentController = require('../controllers/commentController');
-const submissionController = require('../controllers/submissionController');
+const postController = require('../controllers/post.controller');
+const commentController = require('../controllers/comment.controller');
+const submissionController = require('../controllers/submission.controller');
 const { authenticate } = require('../middlewares/authMiddleware');
 const { validateBody, validateUUIDParams } = require('../middlewares/validateMiddleware');
 const { POST_TYPES } = require('../utils/validators');
