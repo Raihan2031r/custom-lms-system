@@ -1,7 +1,7 @@
 const express = require('express');
-const courseController = require('../controllers/courseController');
-const enrollmentController = require('../controllers/enrollmentController');
-const sectionController = require('../controllers/sectionController');
+const courseController = require('../controllers/course.controller');
+const enrollmentController = require('../controllers/enrollment.controller');
+const sectionController = require('../controllers/section.controller');
 const { authenticate, authorize } = require('../middlewares/authMiddleware');
 const { validateBody, validateUUIDParams } = require('../middlewares/validateMiddleware');
 

@@ -1,5 +1,5 @@
 const express = require('express');
-const groupController = require('../controllers/groupController');
+const groupController = require('../controllers/group.controller');
 const { authenticate, authorize } = require('../middlewares/authMiddleware');
 const { validateBody, validateUUIDParams } = require('../middlewares/validateMiddleware');
 

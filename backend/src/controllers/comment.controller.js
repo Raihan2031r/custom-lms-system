@@ -1,4 +1,4 @@
-const db = require('../config/db');
+const { commentRepository, postRepository } = require('../repositories');
 const AppError = require('../utils/AppError');
 const asyncHandler = require('../utils/asyncHandler');
 const { sendSuccess } = require('../utils/response');
@@ -6,29 +6,16 @@ const { isUUID } = require('../utils/validators');
 
 const getComments = asyncHandler(async (req, res) => {
   const postId = req.params.postId || req.query.post_id;
-  const params = [];
-  let whereClause = '';
 
-  if (postId) {
-    if (!isUUID(postId)) {
-      throw new AppError('Format post_id harus berupa UUID yang valid.', 400);
-    }
-    params.push(postId);
-    whereClause = 'WHERE cm.post_id = $1';
+  if (postId && !isUUID(postId)) {
+    throw new AppError('Format post_id harus berupa UUID yang valid.', 400);
   }
 
-  const { rows } = await db.query(
-    `SELECT cm.*, u.full_name, u.username, u.role, u.picture_url
-     FROM comments cm
-     LEFT JOIN users u ON u.account_id = cm.account_id
-     ${whereClause}
-     ORDER BY cm.created_at ASC`,
-    params
-  );
+  const comments = await commentRepository.findAll({ postId });
 
   return sendSuccess(res, {
     message: 'Daftar komentar berhasil diambil.',
-    data: rows,
+    data: comments,
   });
 });
 
@@ -40,22 +27,21 @@ const createComment = asyncHandler(async (req, res) => {
     throw new AppError('Field post_id wajib diisi dengan UUID yang valid.', 400);
   }
 
-  const postCheck = await db.query('SELECT post_id FROM posts WHERE post_id = $1', [post_id]);
-  if (postCheck.rows.length === 0) {
+  const post = await postRepository.findById(post_id);
+  if (!post) {
     throw new AppError('Post tidak ditemukan.', 404);
   }
 
-  const { rows } = await db.query(
-    `INSERT INTO comments (post_id, account_id, content)
-     VALUES ($1, $2, $3)
-     RETURNING *`,
-    [post_id, req.user.account_id, content.trim()]
-  );
+  const comment = await commentRepository.create({
+    post_id,
+    account_id: req.user.account_id,
+    content: content.trim(),
+  });
 
   return sendSuccess(res, {
     statusCode: 201,
     message: 'Komentar berhasil ditambahkan.',
-    data: rows[0],
+    data: comment,
   });
 });
 
@@ -63,40 +49,31 @@ const updateComment = asyncHandler(async (req, res) => {
   const { commentId } = req.params;
   const { content } = req.body;
 
-  const existing = await db.query('SELECT * FROM comments WHERE comment_id = $1', [commentId]);
-  if (existing.rows.length === 0) {
+  const comment = await commentRepository.findById(commentId);
+  if (!comment) {
     throw new AppError('Komentar tidak ditemukan.', 404);
   }
 
-  const comment = existing.rows[0];
   if (comment.account_id !== req.user.account_id && req.user.role !== 'admin') {
     throw new AppError('Anda tidak memiliki izin untuk mengubah komentar ini.', 403);
   }
 
-  const { rows } = await db.query(
-    `UPDATE comments
-     SET content = $1,
-         updated_at = CURRENT_TIMESTAMP
-     WHERE comment_id = $2
-     RETURNING *`,
-    [content.trim(), commentId]
-  );
+  const updated = await commentRepository.update(commentId, { content: content.trim() });
 
   return sendSuccess(res, {
     message: 'Komentar berhasil diperbarui.',
-    data: rows[0],
+    data: updated,
   });
 });
 
 const deleteComment = asyncHandler(async (req, res) => {
   const { commentId } = req.params;
 
-  const existing = await db.query('SELECT * FROM comments WHERE comment_id = $1', [commentId]);
-  if (existing.rows.length === 0) {
+  const comment = await commentRepository.findById(commentId);
+  if (!comment) {
     throw new AppError('Komentar tidak ditemukan.', 404);
   }
 
-  const comment = existing.rows[0];
   const isOwner = comment.account_id === req.user.account_id;
   const isStaff = req.user.role === 'admin' || req.user.role === 'teacher';
 
@@ -104,7 +81,7 @@ const deleteComment = asyncHandler(async (req, res) => {
     throw new AppError('Anda tidak memiliki izin untuk menghapus komentar ini.', 403);
   }
 
-  await db.query('DELETE FROM comments WHERE comment_id = $1', [commentId]);
+  await commentRepository.remove(commentId);
 
   return sendSuccess(res, {
     message: 'Komentar berhasil dihapus.',

@@ -1,5 +1,5 @@
 const express = require('express');
-const submissionController = require('../controllers/submissionController');
+const submissionController = require('../controllers/submission.controller');
 const { authenticate } = require('../middlewares/authMiddleware');
 const { validateBody, validateUUIDParams } = require('../middlewares/validateMiddleware');
 

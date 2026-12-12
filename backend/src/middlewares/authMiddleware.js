@@ -1,6 +1,6 @@
 const jwt = require('jsonwebtoken');
-const db = require('../config/db');
 const env = require('../config/env');
+const { userRepository } = require('../repositories');
 const AppError = require('../utils/AppError');
 const asyncHandler = require('../utils/asyncHandler');
 
@@ -20,19 +20,13 @@ const authenticate = asyncHandler(async (req, res, next) => {
   }
 
   const decoded = jwt.verify(token, env.jwt.secret);
+  const user = await userRepository.findById(decoded.account_id);
 
-  const { rows } = await db.query(
-    `SELECT account_id, username, email, full_name, id, picture_url, major, faculty, role, created_at, updated_at
-     FROM users
-     WHERE account_id = $1`,
-    [decoded.account_id]
-  );
-
-  if (rows.length === 0) {
+  if (!user) {
     throw new AppError('Akun pengguna terkait token ini sudah tidak ditemukan.', 401);
   }
 
-  req.user = rows[0];
+  req.user = user;
   next();
 });
 
@@ -44,14 +38,9 @@ const optionalAuth = asyncHandler(async (req, res, next) => {
 
   try {
     const decoded = jwt.verify(token, env.jwt.secret);
-    const { rows } = await db.query(
-      `SELECT account_id, username, email, full_name, id, picture_url, major, faculty, role
-       FROM users
-       WHERE account_id = $1`,
-      [decoded.account_id]
-    );
-    if (rows.length > 0) {
-      req.user = rows[0];
+    const user = await userRepository.findById(decoded.account_id);
+    if (user) {
+      req.user = user;
     }
   } catch {
     // Abaikan jika token opsional tidak valid

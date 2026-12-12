@@ -2,16 +2,16 @@ const express = require('express');
 const db = require('../config/db');
 const { sendSuccess } = require('../utils/response');
 
-const authRoutes = require('./authRoutes');
-const userRoutes = require('./userRoutes');
-const courseRoutes = require('./courseRoutes');
-const enrollmentRoutes = require('./enrollmentRoutes');
-const sectionRoutes = require('./sectionRoutes');
-const postRoutes = require('./postRoutes');
-const commentRoutes = require('./commentRoutes');
-const submissionRoutes = require('./submissionRoutes');
-const gradeRoutes = require('./gradeRoutes');
-const groupRoutes = require('./groupRoutes');
+const authRoutes = require('./auth.routes');
+const userRoutes = require('./user.routes');
+const courseRoutes = require('./course.routes');
+const enrollmentRoutes = require('./enrollment.routes');
+const sectionRoutes = require('./section.routes');
+const postRoutes = require('./post.routes');
+const commentRoutes = require('./comment.routes');
+const submissionRoutes = require('./submission.routes');
+const gradeRoutes = require('./grade.routes');
+const groupRoutes = require('./group.routes');
 
 const router = express.Router();
 
